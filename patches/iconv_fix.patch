@@ -1,0 +1,21 @@
+diff --git a/src/intern/drw_textcodec.cpp b/src/intern/drw_textcodec.cpp
+index c9d9180..aca323b 100644
+--- a/src/intern/drw_textcodec.cpp
++++ b/src/intern/drw_textcodec.cpp
+@@ -93,13 +93,13 @@ void DRW_TextCodec::setCodePage(std::string *c, bool dxfFormat){
+             conv = new DRW_ConvTable(DRW_Table1258, CPLENGHTCOMMON);
+         else if (cp == "UTF-8") { //DXF older than 2007 are write in win codepages
+             cp = "ANSI_1252";
+-            conv = new DRW_ExtConverter("SJIS");
++            conv = new DRW_ConvTable(DRW_Table1252, CPLENGHTCOMMON);
+         } else {
+-            conv = new DRW_ExtConverter("SJIS");
++            conv = new DRW_ConvTable(DRW_Table1252, CPLENGHTCOMMON);
+         }
+     } else {
+         if (min_ver <= DRW::AC1018) {
+-            conv = new DRW_ExtConverter("SJIS");
++            conv = new DRW_ConvTable(DRW_Table1252, CPLENGHTCOMMON);
+         } else {
+             if (dxfFormat)
+                 conv = new DRW_Converter(NULL, 0);//utf16 to utf8

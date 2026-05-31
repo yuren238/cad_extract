@@ -1,0 +1,24 @@
+# 构建产物
+build/
+*.exe
+*.o
+*.a
+*.dll
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+
+# libdxfrw 构建产物
+libdxfrw/obj/
+libdxfrw/lib/
+libdxfrw/include/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.suo
+*.user

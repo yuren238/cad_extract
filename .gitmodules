@@ -1,0 +1,3 @@
+[submodule "libdxfrw"]
+	path = libdxfrw
+	url = https://github.com/codelibs/libdxfrw.git
