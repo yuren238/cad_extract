@@ -36,21 +36,21 @@
 - CMake 3.10+
 - libiconv（仅链接，运行时不调用）
 
-### Windows (MSYS2 MinGW)
+### Windows (MSYS2 MinGW) — 推荐
 
 ```bash
-# 1. 安装 MSYS2 和 MinGW 工具链
+# 1. 安装 MSYS2
 #    https://www.msys2.org/
+
+# 2. 在 MSYS2 中安装工具链
 pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake
 
-# 2. 编译 libdxfrw 静态库
-cd libdxfrw
-bash build_mingw.sh
-cd ..
+# 3. 克隆仓库（submodule 会自动拉取 libdxfrw）
+git clone --recursive https://github.com/yuren238/cad_extract.git
+cd cad_extract
 
-# 3. 编译 cad_extract
-cmake -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -B build
-cmake --build build
+# 4. 一键编译（自动编译 libdxfrw + cad_extract）
+bash build.sh
 
 # 产物：build/cad_extract.exe
 ```
@@ -201,6 +201,83 @@ cad_extract/
 **影响**：代码页未识别的 DXF 文件，非 ASCII 字符可能用西欧编码而非日文编码。中文 DXF（ANSI_936）不受影响。
 
 编译时 `build.sh` 会自动应用此补丁。
+
+## 编译踩坑记录
+
+### 坑 1：用 CMake 直接编译 libdxfrw 会崩溃
+
+**现象**：用 CMake 构建 libdxfrw 后，读取带 HEADER 段的 DXF 文件时程序崩溃（段错误 0xC0000005）。
+
+**原因**：CMake 的构建配置和 libdxfrw 官方的 MinGW Makefile 不同：
+- CMake 链接 iconv，但 MinGW GCC 15 上 iconv 有 bug
+- CMake 缺少 `-DUNICODE` 编译选项
+- CMake 缺少 `dwgreader32.cpp` 源文件
+
+**正确做法**：先用官方 Makefile 编译 libdxfrw，再用 CMake 编译 cad_extract。
+
+```bash
+# 错误 ❌
+cd libdxfrw && cmake -B build && cmake --build build
+
+# 正确 ✓
+cd libdxfrw && bash build_mingw.sh
+```
+
+### 坑 2：iconv 段错误
+
+**现象**：程序崩溃在 `DRW_ExtConverter::convertByiconv` 函数。
+
+**原因**：libdxfrw 的文本编解码器在代码页未识别时调用系统 iconv 库，但 MinGW GCC 15 自带的 libiconv-2.dll 存在兼容性问题。
+
+**解决**：应用 `patches/iconv_fix.patch`，将 fallback 编码器从 iconv 改为内置转换表。
+
+```bash
+cd libdxfrw
+git apply ../patches/iconv_fix.patch
+```
+
+### 坑 3：中文路径文件无法读取
+
+**现象**：路径含中文的 DWG/DXF 文件报错"无法读取文件"。
+
+**原因**：libdxfrw 内部用 `std::ifstream` 打开文件，不支持 Windows Unicode 路径。
+
+**解决**：调用方先将文件复制到 ASCII 临时路径，再传给 cad_extract.exe。Python 示例见下方。
+
+```python
+import tempfile, shutil, os, subprocess
+
+def run_cad_extract(cad_path):
+    # 中文路径需复制到临时 ASCII 路径
+    if not all(ord(c) < 128 for c in cad_path):
+        fd, tmp = tempfile.mkstemp(suffix=os.path.splitext(cad_path)[1])
+        os.close(fd)
+        shutil.copy2(cad_path, tmp)
+        cad_path = tmp
+    else:
+        tmp = None
+
+    result = subprocess.run(['cad_extract.exe', cad_path], capture_output=True)
+
+    if tmp:
+        os.remove(tmp)  # 清理临时文件
+
+    return result.stdout
+```
+
+### 坑 4：GDB 调试时程序不崩溃
+
+**现象**：直接运行 exe 崩溃，但用 GDB 调试时不崩溃或行为不同。
+
+**原因**：GDB 传递参数的方式和直接运行不同，中文路径在 GDB 中会变成 MSYS2 路径格式。
+
+**解决**：用 Python subprocess 调用来复现问题，而不是直接用 GDB。
+
+### 坑 5：编译时报 undefined reference to `vtable for dwgReader32`
+
+**原因**：libdxfrw 的官方 MinGW Makefile 没有包含 `dwgreader32.cpp`，但代码中引用了它。
+
+**解决**：`build_mingw.sh` 中已手动添加此文件。
 
 ## 更新 libdxfrw
 
