@@ -202,6 +202,77 @@ cad_extract/
 
 编译时 `build.sh` 会自动应用此补丁。
 
+## 更新 libdxfrw
+
+当原仓库 [codelibs/libdxfrw](https://github.com/codelibs/libdxfrw) 有新版本时，按以下步骤更新：
+
+### 步骤 1：拉取最新代码
+
+```bash
+cd libdxfrw
+git pull origin master
+cd ..
+```
+
+### 步骤 2：检查补丁是否还能应用
+
+```bash
+cd libdxfrw
+git apply --check ../patches/iconv_fix.patch
+```
+
+- **没有报错** → 补丁可以继续使用，跳到步骤 4
+- **报错** → 原仓库已修改了同一文件，需要手动处理（见步骤 3）
+
+### 步骤 3：补丁冲突处理（如果步骤 2 报错）
+
+```bash
+# 查看补丁内容
+cat patches/iconv_fix.patch
+
+# 手动编辑 libdxfrw/src/intern/drw_textcodec.cpp
+# 找到 setCodePage 函数中这 3 行：
+#   conv = new DRW_ExtConverter("SJIS");
+# 全部改为：
+#   conv = new DRW_ConvTable(DRW_Table1252, CPLENGHTCOMMON);
+
+# 然后更新补丁文件
+cd libdxfrw
+git diff src/intern/drw_textcodec.cpp > ../patches/iconv_fix.patch
+cd ..
+```
+
+### 步骤 4：重新编译
+
+```bash
+bash build.sh
+```
+
+### 步骤 5：测试
+
+```bash
+# 用测试文件验证
+./build/cad_extract.exe test.dwg
+```
+
+### 步骤 6：提交更新
+
+```bash
+git add libdxfrw
+git commit -m "更新 libdxfrw 到最新版"
+git push
+```
+
+### 快速命令汇总
+
+```bash
+# 一键更新（无冲突时）
+cd libdxfrw && git pull origin master && cd ..
+git apply --check patches/iconv_fix.patch && git apply patches/iconv_fix.patch
+bash build.sh
+git add libdxfrw && git commit -m "更新 libdxfrw" && git push
+```
+
 ## 已知限制
 
 1. **DWG 版本**：支持 R14~R2018，更新版本可能无法读取
