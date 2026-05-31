@@ -1,9 +1,12 @@
 # 构建产物
 build/
-*.exe
 *.o
 *.a
 *.dll
+
+# 忽略 exe 但保留 release 目录
+*.exe
+!release/*.exe
 
 # CMake
 CMakeCache.txt
